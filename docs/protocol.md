@@ -1,7 +1,7 @@
 # Recording protocol
 
-> For Report 1 this becomes the root `PROTOCOL.md` (owner P1): add the type, order, limits and source of every filter
-> (analog 60 Hz notch + software filters) and one "I read the method and I agree" line per member (own commit each).
+> Operator checklist. The method, the filter table and the members' agreement lines are in the root
+> [PROTOCOL.md](../PROTOCOL.md). Patient = P002 (`config.PATIENT_ID`), muscle = right hamstrings.
 
 **Goal:** ~100 samples = **10 electrode placements × 10 samples**, spread over ≥ 5 different days.
 One sample = 24 s (rest 8 s → contract 8 s → rest 8 s). One placement ≈ 10 min.
@@ -11,7 +11,9 @@ One sample = 24 s (rest 8 s → contract 8 s → rest 8 s). One placement ≈ 10
 - [ ] Laptop **on battery, charger unplugged** (electrical safety)
 - [ ] Always the **same recording laptop** (Windows 11, sample numbers are counted per laptop). `git pull` first.
 - [ ] `.env` present (or record offline and run `upload_sample.py` later)
-- [ ] Sensor wired to the ESP32 (`firmware/CLAUDE.md`), laptop on Wi-Fi `SEMGIA-EMG`, `http://192.168.4.1` shows a moving signal
+- [ ] Sensor connected, web page (`http://192.168.4.1`) shows the live graph and it moves when the muscle contracts
+- [ ] Before **each** sample: strap tight, live signal quiet at rest. The hum grows during a placement (dry electrodes
+      lose contact) and can push the signal to 0 → clipped, rejected sample (17 of 59 on 2026-11-21)
 
 ## Electrode placement (new placement ID each time electrodes go on)
 1. Clean the skin with alcohol, let it dry. Shave if necessary.
