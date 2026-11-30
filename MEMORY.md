@@ -45,7 +45,7 @@ Add entries in the same PR as the change. Delete lines that are no longer true. 
   there are no conflicts and no foreign files/secrets; otherwise it stops and asks.
 - 2026-11-19 BM – Git: own short-lived branch per task (`name/task`), PR to main within 1–2 days. Shared AI context
   = files on `main` (CLAUDE.md, MEMORY.md, docs/course/), so merge doc PRs first.
-- 2026-11-20 – Web interface = HamShot ESP32 page (`http://192.168.4.1`, no HTTPS → browser can't write folders).
+- 2026-11-20 – Web interface = ESP32 page (`http://192.168.4.1`, no HTTPS → browser can't write folders).
   It **downloads** `semgia_sample_*.json` / `semgia_calib_*.json`; `python scripts/import_web.py` (default: ~/Downloads)
   creates `data/raw/sample_NNN/` + `data/raw/calibration_EXX/` (format in data/CLAUDE.md). Sample numbers are given
   at import → import on ONE machine. The import replays each sample through the record.py pipeline
