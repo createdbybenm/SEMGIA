@@ -4,6 +4,11 @@ One line per entry, newest first within a section, always dated (YYYY-MM-DD) + i
 Add entries in the same PR as the change. Delete lines that are no longer true. Keep it < 150 lines.
 
 ## Decisions
+- 2026-11-30 BM – **EMG front end = our own 3-electrode filter board again** (2 electrodes on the muscle + reference):
+  one output, 0–3.3 V → GPIO 34, firmware unchanged. Why: the SEN0240 stopped working (rest 1650 → ~2450 counts,
+  RMS 14–16 on skin, no change on contraction; new wires did not help). Wiring + first levels: `firmware/CLAUDE.md`.
+- 2026-11-30 BM – ESP32 hotspot on **channel 11, 20 MHz** (`AP_CHANNEL` in `semgia_emg.ino`): channel 1 / 40 MHz was
+  the cause of the laggy page (see gotchas).
 - 2026-11-30 BM – **AI demo = local page `scripts/ai_server.py` (http://localhost:8000)** next to the ESP32 page:
   it analyses each new download with the trained logreg (lda/forest/threshold as buttons). The AI can't run on the ESP32
   and a JS copy would be a second feature path → the split is ESP32 = recording, laptop = AI. New box agreed by BM.
@@ -16,7 +21,7 @@ Add entries in the same PR as the change. Delete lines that are no longer true. 
 - 2026-11-24 BM – Domain words live in `GLOSSARY.md`. Code/hardware gotchas live in the CLAUDE.md of their folder,
   not here. This file = decisions, status, open questions.
 - 2026-11-21 CO – Consent form written: `docs/consent_form.docx` (print, fill blanks by hand, sign on paper; covers GitHub + Azure EU storage; one per person: P001 for E01, P002 for E02–E06). Signed copies stay on paper.
-- 2026-11-21 CO/BM – Sensor gives the raw signal (not an envelope) → `RAW_SIGNAL = True`. FS = 1000 Hz confirmed (hum
+- 2026-11-21 CO/BM – The SEN0240 gives the raw signal (not an envelope) → `RAW_SIGNAL = True`. FS = 1000 Hz confirmed (hum
   peak exactly at 60.0 Hz). Muscle = right hamstrings.
 - 2026-11-21 BM – PROTOCOL.md lists the digital 60 Hz notch as filter 2 (course: type, order, limits of EVERY filter).
   `data/raw/` stays unfiltered; notch + window-mean removal run in code (`Filter`, `features`).
@@ -30,8 +35,8 @@ Add entries in the same PR as the change. Delete lines that are no longer true. 
   Wrong form fields are fixed at import with `import_web.py --set KEY=VALUE`, never by editing data/raw.
 - 2026-11-21 – **ESP32 firmware + web page are in this repo: `firmware/HamShot_EMG/`** (was a local "separate repo").
   Only the EMG board; the catapult station sketch is NOT in the repo (not part of the assignment).
-- 2026-11-21 – Sensor now = **DFRobot Gravity Analog EMG SEN0240** (our PCB front end is not working): blue = signal →
-  GPIO 34, red → 3V3/5V, black → GND. Wiring + output levels: `firmware/CLAUDE.md`.
+- 2026-11-21 – Sensor for all recorded data (E01–E06) = **DFRobot Gravity Analog EMG SEN0240** (our PCB front end did
+  not work then). Replaced by the own board on 2026-11-30 (above).
 - 2026-11-19 BM – **Model options: logreg (default), lda, forest** on the 4 frozen features; `ThresholdModel` = floor;
   `Smoother` on top. Imbalance (rest 16 s : contract 8 s) via class weights / LDA equal priors, no resampling.
   Chosen from `docs/report/model_research.md`. List = `ML_KINDS` in `semgia/model.py`. Final pick on real train data.
@@ -77,7 +82,7 @@ Add entries in the same PR as the change. Delete lines that are no longer true. 
 - 2026-11-03 – FS = 1000 Hz, 200 ms windows, 100 ms step.
 - 2026-11-03 – Pseudonyms P001 / OP01. Name list only on paper. EU Azure region. Repo stays private (also: course material in docs/course is students-only).
 
-## Current status (2026-11-24, final class)
+## Current status (2026-11-30)
 - 2026-11-20 CO – **Azure is set up** (subscription "Azure for Students", not "ITESM - LabVirtual"): `rg-semgia`,
   Storage `semgiadatabossvl` in **belgiumcentral** (westeurope is blocked by the student policy; belgiumcentral is the
   only allowed EU region). Tested: mock sample uploads live, offline sample uploads later, `scripts/delete_sample.py`.
@@ -100,15 +105,16 @@ Add entries in the same PR as the change. Delete lines that are no longer true. 
   Not run yet: `first_look.py` (TRIM_S / threshold check).
 - **Calibration in code is per-sample** (first rest phase), offline in `processing.sample_calibration` and live in
   `recorder.SampleRecorder.push`. Per-placement calibration not built (Decisions 2026-11-24).
-- 2026-11-30 – Recording: `firmware/semgia_emg/` (PR #8, merged; the 2026-11-21 data came from it). One ESP32,
-  no station; `HamShot_EMG/` is deleted. SEN0240 on GPIO 34.
+- 2026-11-30 BM – Recording: `firmware/semgia_emg/` (one ESP32, hotspot channel 11; the 11-21 data came from it with
+  the SEN0240), now with the own filter board on GPIO 34. Flash from a terminal with `arduino-cli` (`firmware/CLAUDE.md`).
+  Serial prints level / RMS / min / max every second → check the front end over USB without Wi-Fi.
 
 ## Known problems / gotchas
 Gotchas live next to their code: sensor + web page → `firmware/CLAUDE.md`, recording → `docs/protocol.md`,
 data folders → `data/CLAUDE.md`, pipeline → `semgia/CLAUDE.md`, replay demo → `scripts/CLAUDE.md`, Azure → `dashboard/CLAUDE.md`.
-- 2026-11-30 BM – Page showed ~500 samples/s while the board sampled 1000 (Serial): the browser fell behind (max 1 s
-  per reply + slow Wi-Fi / Chrome throttling the ESP tab in the background). Fix: `MAX_REPLY` 4000, instant re-poll,
-  analysis opens in its own window. Keep the ESP page visible while recording. Not yet tested on the board.
+- 2026-11-30 BM – **Laggy ESP page (countdown freezes then jumps, < 1000 samples/s) = slow Wi-Fi, not the page.**
+  Hotspot on channel 1 / 40 MHz: ping 54–1388 ms at 1 m, `/datos` replies ~1.4 s. Channel 11 / 20 MHz → slowest
+  `/datos` 4 ms. Keep the ESP page visible while recording (Chrome slows hidden tabs). Details: `firmware/CLAUDE.md`.
 - 2026-11-21 BM – Real data: the hum grows during each placement (dry electrodes lose contact) and pushes the signal
   to 0 → 17 of 59 samples clipped (see `docs/protocol.md` → before each sample).
 
@@ -117,3 +123,7 @@ data folders → `data/CLAUDE.md`, pipeline → `semgia/CLAUDE.md`, replay demo 
 - Warning cue before the contraction (`warning_s`)? Currently 0 s.
 - Posture of the person during recording (README part 2) – not written down yet (P1).
 - Is TRIM_S = 1.5 s right? Check on real train data with `scripts/first_look.py` (literature: onset ≈ 0.33 s after cue).
+- Own filter board: raw signal or envelope (`RAW_SIGNAL`)? How much 60 Hz hum at rest? → check one calibration download.
+- Does the logreg trained on SEN0240 data (E02–E05) work on the own board? Untested; probably needs new recordings.
+- `data/metadata.csv` takes `sensor_model` / `electrode_*` from `config.py` for every sample → recordings with the own
+  board would be labelled SEN0240. Make it per sample before recording new data.

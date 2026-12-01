@@ -71,8 +71,9 @@ It is not fixed: evaluate.py compares the models below and real data decides (so
 - Rejected samples (`QUALITY-REPORT.md`, `scripts/check_quality.py`) are skipped by train + evaluate.
 
 ## Filters
-1. **Analog** (DFRobot SEN0240 board): band-pass 20–500 Hz, gain 1000. It has **no working 60 Hz notch**: the
+1. **Analog** (DFRobot SEN0240 board, all data E01–E06): band-pass 20–500 Hz, gain 1000. It has **no working 60 Hz notch**: the
    first real data (2026-11-21) was 50–99 % mains hum at rest (60 Hz + 120/180/300 Hz).
+   Since 2026-11-30: our own 3-electrode filter board instead (its filter specs are not written down yet).
 2. **Digital** (`processing.Filter`, Ben 2026-11-21): causal IIR notch (`scipy.signal.iirnotch`, Q = `NOTCH_Q` = 30,
    2 Hz wide) at `NOTCH_HZ` = 60 Hz and every multiple below Fs/2 (60 … 480 Hz), 2nd order each, as cascaded
    biquads (`sosfilt`). It keeps its state between chunks, so live = offline. With it, contractions are visible in
