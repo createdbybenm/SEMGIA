@@ -27,9 +27,11 @@ copy `firmware/semgia_emg/` to `C:\Users\<you>\Documents\Arduino\semgia_emg\` an
 ## B. Flash and check the ESP32 (once per board / after a firmware change)
 
 1. Arduino IDE → File → Open → `firmware/semgia_emg/semgia_emg.ino` (two tabs: `.ino` and `pagina.h`).
-   Board **ESP32 Dev Module**, port `/dev/ttyUSB0` (Windows: `COMx`) → **Upload**.
+   Board **ESP32 Dev Module**, port `/dev/ttyUSB0` or `/dev/ttyACM0` (Windows: `COMx`) → **Upload**.
+   No IDE: `arduino-cli` from a terminal works too (`firmware/CLAUDE.md`).
    Stuck at `Connecting....` → hold **BOOT** until it starts.
-2. Tools → Serial Monitor, **115200** baud. After 10 s: `samples/s: 1000` and `last value` ≈ 1650–1860.
+2. Tools → Serial Monitor, **115200** baud. Every second: `samples/s 1000` and the signal's `level` / `RMS` / `min` / `max`
+   (own filter board at rest: level ≈ 1862, RMS ≈ 5).
    Not ≈ 1000 → don't record. Value ≈ 0 or ≈ 4095 → check the wiring (`firmware/CLAUDE.md`).
 
 ## C. Before each demo
@@ -84,6 +86,8 @@ Within ~1 s the banner turns yellow with a progress bar (filter → windows → 
 |---|---|
 | ESP32 page: "Sin conexión con el ESP32" | laptop left the SEMGIA-EMG Wi-Fi (it has no internet) → reconnect, reload the page |
 | Banner yellow, ≈ 500 muestras/s | ESP32 page hidden / in a background tab, or too far from the ESP32 → bring it to the front, move closer |
+| Countdown freezes, then jumps | slow Wi-Fi link: `ping 192.168.4.1` should be a few ms. Busy channel → other `AP_CHANNEL` (`firmware/CLAUDE.md`) |
+| `ModuleNotFoundError: numpy` when starting `ai_server.py` | system Python, not the project's → `source .venv/bin/activate` first |
 | Sample aborted "se perdieron datos" | same as above; record again |
 | Calibration rejected | no contraction in the signal: electrode contact, strap, laptop on battery |
 | Analysis page: "Sin conexión con el servidor local" | `ai_server.py` is not running → start it again (C.2) |

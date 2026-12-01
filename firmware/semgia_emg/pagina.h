@@ -60,7 +60,7 @@ button.grande{font-size:1.2rem;padding:14px 22px;font-weight:700}
   <div class="c"><small>RMS actual (cuentas ADC)</small><b id="vRms">&ndash;</b></div>
   <div class="c"><small>Activaci&oacute;n (% del m&aacute;ximo calibrado)</small><b id="vPct">&ndash;</b></div>
   <div class="c"><small>Calibraci&oacute;n: reposo / m&aacute;x. (RMS)</small><b id="vCal">&ndash;</b></div>
-  <div class="c"><small>Valor crudo (reposo &asymp; 1860)</small><b id="vRaw">&ndash;</b></div>
+  <div class="c"><small>Valor crudo (cuentas ADC 0&ndash;4095)</small><b id="vRaw">&ndash;</b></div>
 </div>
 
 <div class="c" id="recol">

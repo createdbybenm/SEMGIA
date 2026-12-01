@@ -10,7 +10,7 @@
 | `export_metadata.py` | `data/metadata.csv` (course columns + `file_name` + our fields) | `python scripts/export_metadata.py` |
 | `check_quality.py` | quality rule → `QUALITY-REPORT.md` (train/evaluate skip rejected samples) | `python scripts/check_quality.py` |
 | `ai_demo.py` | trained AI on samples (JSON downloads or folders): `index.html` with one picture per sample, a button per model (threshold/logreg/lda/forest) | `python scripts/ai_demo.py data/raw` |
-| `ai_server.py` | **live AI demo page** `http://localhost:8000`: watches Downloads, analyses every new web-page sample automatically (progress bar, model buttons). Step by step: `docs/ai_demo.md` | `python scripts/ai_server.py --watch /mnt/c/Users/<you>/Downloads` |
+| `ai_server.py` | **live AI demo page** `http://localhost:8000`: watches Downloads, analyses every new web-page sample automatically (progress bar, model buttons). Step by step: `docs/ai_demo.md` | `python scripts/ai_server.py` (Linux: watches `~/Downloads`; WSL: `--watch /mnt/c/Users/<you>/Downloads`) |
 | `first_look.py` | one PNG per sample → `figures/first_look/`: check TRIM_S and thresholds by eye | `python scripts/first_look.py --samples sample_001` |
 | `upload_sample.py` | push offline-recorded samples to Azure | `python scripts/upload_sample.py data/raw/sample_007` |
 | `delete_sample.py` | privacy: delete a sample locally + in Azure (blobs, table rows) | `python scripts/delete_sample.py sample_007` |
