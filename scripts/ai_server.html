@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SEMGIA Análisis IA</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--tx:#e2e8f0;--mut:#94a3b8;--verde:#4ade80;--amar:#facc15;--azul:#0284c7}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx);
+  padding:12px;max-width:1100px;margin:auto}
+h1{font-size:1.15rem;margin:4px 0 10px}
+h1 a{color:var(--mut);font-size:.85rem;font-weight:400;margin-left:10px}
+#banner{padding:12px;border-radius:10px;font-weight:700;text-align:center;margin-bottom:10px;color:#0f172a}
+.prog{height:10px;background:rgba(15,23,42,.35);border-radius:5px;margin-top:8px;overflow:hidden}
+#bar{height:100%;width:0;background:#0f172a;transition:width .3s}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:8px}
+.c{background:var(--card);border-radius:10px;padding:10px}
+.c small{color:var(--mut);display:block;font-size:.75rem;margin-bottom:2px}
+.c b{font-size:1.35rem;font-variant-numeric:tabular-nums}
+.leyenda{color:var(--mut);display:block;margin:8px 0 4px;font-size:.8rem}
+.leyenda i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin:0 4px 0 10px}
+canvas{width:100%;height:260px;border-radius:10px;display:block}
+#cvL{height:90px;margin-top:6px}
+button{font:inherit;padding:10px 14px;border-radius:8px;border:0;background:#334155;color:var(--tx);cursor:pointer}
+button.on{background:var(--azul);font-weight:700}
+.fila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#notas{color:#f87171;margin:6px 0}#notas div{margin:2px 0}
+#info{color:var(--mut);font-size:.85rem}
+#hist button{display:block;width:100%;text-align:left;margin-bottom:4px;font-size:.85rem;padding:8px 10px}
+#hist button.on{background:#334155;outline:2px solid var(--azul)}
+#hist small{color:var(--mut);float:right}
+</style></head><body>
+<h1>SEMGIA &middot; An&aacute;lisis IA <a href="http://192.168.4.1" target="_blank">&rarr; abrir grabaci&oacute;n (ESP32)</a></h1>
+<div id="banner" style="background:var(--card);color:var(--tx)">Conectando con el servidor local&hellip;
+  <div class="prog" hidden id="progBox"><div id="bar"></div></div></div>
+
+<div id="vacio" class="c">
+  <b>Todav&iacute;a no hay muestras.</b><br>
+  <span id="info2">Grabe una muestra en la p&aacute;gina del ESP32 (&laquo;2&middot; Tomar muestra&raquo;). Cuando el navegador
+  la descargue, aparece aqu&iacute; sola.</span>
+</div>
+
+<div id="res" hidden>
+  <div class="fila" id="modelos"></div>
+  <div class="grid">
+    <div class="c"><small>La IA coincide con la consigna</small><b id="kAcc">&ndash;</b></div>
+    <div class="c"><small>Contracci&oacute;n detectada (8&ndash;16 s)</small><b id="kCon">&ndash;</b></div>
+    <div class="c"><small>Reposo detectado (16&ndash;24 s)</small><b id="kRep">&ndash;</b></div>
+    <div class="c"><small>Retraso: inicio / fin de la contracci&oacute;n</small><b id="kLat">&ndash;</b></div>
+  </div>
+  <div id="info"></div>
+  <div id="notas"></div>
+  <small class="leyenda">Se&ntilde;al EMG (filtro 60 Hz, como la ve la IA)
+    <i style="background:rgba(74,222,128,.35)"></i>la IA dice CONTRACCI&Oacute;N
+    <i style="background:var(--amar)"></i>consigna del temporizador (0 reposo / 1 contraiga)</small>
+  <canvas id="cv"></canvas>
+  <canvas id="cvL"></canvas>
+  <small class="leyenda">0&ndash;8 s: la IA no dice nada todav&iacute;a, usa este reposo como referencia (l&iacute;nea base).</small>
+</div>
+
+<small class="leyenda" style="margin-top:16px">Muestras en la carpeta de descargas (clic = ver / analizar)</small>
+<div id="hist"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const C = {bg:'#1e293b', grid:'#334155', tx:'#94a3b8', linea:'#38bdf8', verde:'rgba(74,222,128,.35)',
+           verdeL:'#4ade80', amar:'#facc15', amarF:'rgba(250,204,21,.25)'};
+const pct = x => (x === null || x === undefined) ? '–' : Math.round(100 * x) + ' %';
+const seg = x => (x === null || x === undefined) ? 'no' : x.toFixed(1) + ' s';
+let modelo = 'logreg', actual = null, res = null, hecho = -1, cache = {};
+
+function banner(t, c, prog) {
+  const b = $('banner'); b.firstChild.textContent = t; b.style.background = c; b.style.color = '#0f172a';
+  $('progBox').hidden = prog === undefined; if (prog !== undefined) $('bar').style.width = prog + '%';
+}
+async function estado() {
+  try {
+    const s = await (await fetch('/api/state', {cache: 'no-store'})).json();
+    if (s.busy) banner('Analizando ' + s.file + ' · ' + s.text, 'var(--amar)', s.pct);
+    else if (s.error) banner('Error: ' + s.error, '#f87171');
+    else banner('Listo · esperando una muestra nueva en ' + s.watch, 'var(--verde)');
+    lista(s);
+    if (s.done !== hecho) { hecho = s.done; if (s.last) await abrir(s.last); }
+  } catch (e) { banner('Sin conexión con el servidor local: ¿sigue corriendo scripts/ai_server.py?', '#f87171'); }
+  setTimeout(estado, 700);
+}
+function lista(s) {
+  $('hist').innerHTML = s.files.map(f => {
+    const r = f.scores ? 'IA ' + pct(f.scores[modelo] ? f.scores[modelo].accuracy : null) : 'sin analizar';
+    return `<button data-f="${f.name}" class="${f.name === actual ? 'on' : ''}">${f.name}<small>${r}</small></button>`;
+  }).join('');
+  document.querySelectorAll('#hist button').forEach(b => b.onclick = () => abrir(b.dataset.f, true));
+}
+async function abrir(f, clic) {
+  const r = await fetch('/api/result?f=' + encodeURIComponent(f), {cache: 'no-store'});
+  if (r.status === 404) { if (clic) await fetch('/api/analyse?f=' + encodeURIComponent(f)); return; }
+  res = await r.json(); actual = f; mostrar();
+}
+function mostrar() {
+  $('vacio').hidden = true; $('res').hidden = false;
+  if (!res.models[modelo]) modelo = Object.keys(res.models)[0];
+  $('modelos').innerHTML = '<small style="color:var(--mut)">Modelo:</small>' + Object.keys(res.models).map(m =>
+    `<button data-m="${m}" class="${m === modelo ? 'on' : ''}">${m}${m === 'logreg' ? ' (oficial)' : ''}</button>`).join('');
+  document.querySelectorAll('#modelos button').forEach(b => b.onclick = () => { modelo = b.dataset.m; mostrar(); });
+  const m = res.models[modelo], d = res.meta;
+  $('kAcc').textContent = pct(m.accuracy); $('kCon').textContent = pct(m.contract_found);
+  $('kRep').textContent = pct(m.rest_found); $('kLat').textContent = seg(m.onset_s) + ' / ' + seg(m.offset_s);
+  $('info').textContent = `${res.file} · sujeto ${d.subject_id} · colocación ${d.placement_id} · ${d.muscle} · `
+    + `esfuerzo ${d.effort} · ${d.condition}`;
+  $('notas').innerHTML = res.notes.map(n => '⚠ ' + n).map(n => `<div>${n.replace(/</g, '&lt;')}</div>`).join('');
+  dibujar();
+}
+
+// ---------------- plots (same look as the ESP32 page) ----------------
+function ajustar(c) { const d = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = Math.round(w * d); c.height = Math.round(h * d); const x = c.getContext('2d');
+  x.setTransform(d, 0, 0, d, 0, 0); return [x, w, h]; }
+function dibujar() {
+  if (!res) return;
+  const M = {l: 84, r: 12, t: 10, b: 24}, T = res.duration_s, m = res.models[modelo];
+  for (const [id, alto] of [['cv', 0], ['cvL', 1]]) {
+    const [x, W, H] = ajustar($(id)), pw = W - M.l - M.r, ph = H - M.t - M.b, X = t => M.l + pw * t / T;
+    x.fillStyle = C.bg; x.fillRect(0, 0, W, H); x.font = '12px system-ui'; x.lineWidth = 1;
+    let lo, hi; if (alto) { lo = -0.15; hi = 1.15; } else { let a = 10; res.hi.forEach((v, i) =>
+      a = Math.max(a, v, -res.lo[i])); lo = -a * 1.1; hi = a * 1.1; }
+    const Y = v => M.t + ph * (1 - (v - lo) / (hi - lo));
+    // green: AI says CONTRACT (each prediction covers the 100 ms before its time)
+    if (!alto) { x.fillStyle = C.verde; let ini = null;
+      m.t.forEach((t, i) => { const fin = i === m.t.length - 1;
+        if (m.p[i] && ini === null) ini = t - 0.1;
+        if ((!m.p[i] || fin) && ini !== null) { const e = m.p[i] ? t : t - 0.1; x.fillRect(X(ini), M.t, X(e) - X(ini), ph); ini = null; } }); }
+    x.fillStyle = C.tx; x.textAlign = 'center';
+    for (let s = 0; s <= T; s += 2) { x.strokeStyle = C.grid; x.beginPath(); x.moveTo(X(s), M.t); x.lineTo(X(s), M.t + ph); x.stroke();
+      if (alto) x.fillText(s + ' s', X(s), H - 8); }
+    x.textAlign = 'right';
+    if (alto) { x.fillText('1 contraiga', M.l - 6, Y(1) + 4); x.fillText('0 reposo', M.l - 6, Y(0) + 4);
+      // yellow: timer label 0/1, green line: AI 0/1
+      x.fillStyle = C.amarF; x.fillRect(X(res.changes[0]), Y(1), X(res.changes[1]) - X(res.changes[0]), Y(0) - Y(1));
+      x.strokeStyle = C.verdeL; x.lineWidth = 2.5; x.beginPath(); x.moveTo(X(m.t[0] - 0.1), Y(m.p[0] * .9));
+      m.t.forEach((t, i) => { x.lineTo(X(t - 0.1), Y(m.p[i] * .9)); x.lineTo(X(t), Y(m.p[i] * .9)); }); x.stroke();
+    } else { for (let g = 0; g <= 4; g++) { const v = lo + (hi - lo) * g / 4; x.strokeStyle = C.grid; x.beginPath();
+        x.moveTo(M.l, Y(v)); x.lineTo(M.l + pw, Y(v)); x.stroke(); x.fillStyle = C.tx; x.fillText(v.toFixed(0), M.l - 6, Y(v) + 4); }
+      x.strokeStyle = C.linea; x.lineWidth = 1; x.beginPath();
+      res.hi.forEach((v, i) => { const px = X((i + .5) * res.bin_s); x.moveTo(px, Y(v)); x.lineTo(px, Y(res.lo[i])); }); x.stroke();
+      x.fillStyle = C.amar; x.fillRect(X(res.changes[0]), M.t, X(res.changes[1]) - X(res.changes[0]), 5); }
+    x.strokeStyle = C.amar; x.setLineDash([6, 4]); x.lineWidth = 1.5;
+    for (const t of res.changes) { x.beginPath(); x.moveTo(X(t), M.t); x.lineTo(X(t), M.t + ph); x.stroke(); }
+    x.setLineDash([]);
+  }
+}
+window.onresize = dibujar;
+estado();
+</script></body></html>

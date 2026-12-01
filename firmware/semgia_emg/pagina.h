@@ -5,6 +5,7 @@
 //    - "1· Calibrar colocación": full-screen PREPÁRESE 3 s / REPOSO 5 s / ¡MÁXIMO! 5 s with beeps
 //      -> rest RMS + max RMS for that placement -> downloads semgia_calib_EXX_*.json
 //    - "2· Tomar muestra": form -> REPOSO 8 / ¡CONTRAIGA! 8 / REPOSO 8 -> semgia_sample_EXX_*.json
+//    - "3· Ver análisis IA": opens scripts/ai_server.py on this PC (http://localhost:8000)
 //  On the PC: python scripts/import_web.py  -> data/raw/sample_NNN/ and data/raw/calibration_EXX/
 //  Constants marked "= config.X" MUST match semgia/config.py (tests/test_sources_storage.py checks them).
 //  Pseudonyms only (P001 / OP01 / E01), never names.
@@ -74,6 +75,7 @@ button.grande{font-size:1.2rem;padding:14px 22px;font-weight:700}
   <div class="fila">
     <button class="r grande" id="bCal">1&middot; Calibrar colocaci&oacute;n (13 s)</button>
     <button class="p grande" id="bMuestra">2&middot; &#9654; Tomar muestra (24 s)</button>
+    <button class="grande" id="bIA" style="background:#15803d" title="scripts/ai_server.py en este PC">3&middot; Ver an&aacute;lisis IA &#8599;</button>
   </div>
   <small id="msgRecol"></small>
 </div>
@@ -113,6 +115,8 @@ button.grande{font-size:1.2rem;padding:14px 22px;font-weight:700}
 <script>
 // ---------------- constants (= semgia/config.py) ----------------
 const FSR=1000;                                   // = config.FS
+const TASA_TOL=0.05;                              // banner warns if the measured rate is > 5 % off FSR
+const URL_IA='http://localhost:8000';             // scripts/ai_server.py on this PC
 const PASOS=[[0,8],[1,8],[0,8]];                  // = config.SAMPLE_STEPS (label, s): REPOSO / CONTRAIGA / REPOSO
 const N_MUESTRA=24000;                            // 24 s x FS
 const PASOS_CAL=[[0,3],[1,5],[2,5]];              // = config.CALIB_STEPS (step, s): prepare / rest / max
@@ -120,7 +124,7 @@ const N_CAL=13000;                                // 13 s x FS
 const CAL_SALTAR=1000;                            // = config.CALIB_SKIP_S x FS: reaction time, ignored
 const CAL_MIN_RATIO=2;                            // = config.CALIB_MIN_RATIO: max RMS >= 2 x rest RMS
 const VENT=200, PASO_RMS=20;                      // RMS window = config.WINDOW (200 ms); 50 values/s for the plot
-const MUSCULOS=['biceps brachii','triceps brachii','flexor carpi radialis','tibialis anterior','other'];   // = config.MUSCLES
+const MUSCULOS=['biceps brachii','triceps brachii','flexor carpi radialis','tibialis anterior','hamstrings','other'];   // = config.MUSCLES
 const LADOS=['right','left'], ESFUERZOS=['light','medium','strong'], CONDICIONES=['fresh','fatigued'];   // = config.SIDES / EFFORTS / CONDITIONS
 const N_PLAN=10;                                  // = config.SAMPLES_PER_PLACEMENT (docs/protocol.md)
 const PLAN=[['light','fresh'],['light','fresh'],['light','fresh'],['medium','fresh'],['medium','fresh'],
@@ -173,7 +177,8 @@ function resultadoCal(v){
 async function sondear(){
   try{
     const r=await fetch('/datos?desdeR='+desdeR,{cache:'no-store'});
-    procesar(await r.json()); fallos=0;
+    const j=await r.json(); procesar(j); fallos=0;
+    if(j.r.length>=FSR/2){ setTimeout(sondear,0); return; }   // behind: ask again at once
   }catch(e){ if(++fallos>3){ banner('Sin conexión con el ESP32: ¿conectado a la red SEMGIA-EMG?','#f87171'); abortar('se perdió la conexión'); } }
   setTimeout(sondear,150);
 }
@@ -190,7 +195,8 @@ function procesar(j){
   desdeR=j.ridx;
   tasa.n+=j.r.length;
   const ahora=Date.now(); if(ahora-tasa.t>=2000){ tasa.fs=Math.round(tasa.n*1000/(ahora-tasa.t)); tasa.n=0; tasa.t=ahora; }
-  banner('Conectado al ESP32 · '+(tasa.fs?tasa.fs+' muestras/s':'midiendo…'),'#4ade80');
+  if(tasa.fs&&Math.abs(tasa.fs-FSR)>FSR*TASA_TOL) banner('⚠ '+tasa.fs+' muestras/s (debe ser '+FSR+'): mantenga esta página visible (no en otra pestaña) y cerca del ESP32','#facc15');
+  else banner('Conectado al ESP32 · '+(tasa.fs?tasa.fs+' muestras/s':'midiendo…'),'#4ade80');
   if(vivoR.length>VER_R) vivoR.splice(0,vivoR.length-VER_R);
   if(vivoRms.length>VER_RMS) vivoRms.splice(0,vivoRms.length-VER_RMS);
   if(smp&&smp.v.length>=N_MUESTRA) terminarMuestra();
@@ -226,7 +232,7 @@ function trazo(ctx,vals,slots,m,pw,Y){
   ctx.strokeStyle=OSC.linea; ctx.lineWidth=1.4; ctx.beginPath();
   for(let k=0;k<=N;k++){
     const px=k<N?Math.round(X(k0+k)):-2;
-    if(px!==px0){ if(px0>=0){ ctx.moveTo(px0,Y(mx)); ctx.lineTo(px0,Y(mn)); } if(k<N){ px0=px; mn=mx=vals[k]; } }
+    if(px!==px0){ if(px0>=0){ ctx.lineTo(px0,Y(mx)); ctx.lineTo(px0,Y(mn)); } if(k<N){ if(px0<0) ctx.moveTo(px,Y(vals[k])); px0=px; mn=mx=vals[k]; } }
     else{ if(vals[k]<mn)mn=vals[k]; if(vals[k]>mx)mx=vals[k]; }
   }
   ctx.stroke();
@@ -272,6 +278,8 @@ for(const [id,k] of [['fSuj','suj'],['fOp','op'],['fPl','pl']]){
   $(id).value=ls.get(k,'');
   $(id).oninput=()=>{ ls.set(k,$(id).value.trim().toUpperCase()); mostrarContador(); };
 }
+// own WINDOW (not a tab): this page must stay visible, Chrome slows hidden tabs down and samples get lost
+$('bIA').onclick=()=>window.open(URL_IA,'semgia_ia','popup,width=900,height=1000,left='+(screen.availWidth-900)+',top=0');
 $('bCnt').onclick=()=>{
   const d=ids(); if(!RE_PL.test(d.p)) return;
   const n=parseInt(prompt('¿Cuántas muestras buenas hay ya guardadas de '+d.p+'?',cuenta(d.p)),10);

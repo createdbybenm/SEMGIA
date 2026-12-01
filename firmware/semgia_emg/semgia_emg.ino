@@ -33,7 +33,7 @@ const char* AP_PASS  = "fisio1234";   // local hotspot only, min. 8 characters
 
 const int   FS_HZ    = 1000;   // sampling rate = config.FS in semgia/config.py
 const int   RAW_N    = 8192;   // ring buffer: ~8 s of reserve for a slow browser (power of 2, 16 KB RAM)
-const int   MAX_REPLY = 1000;  // at most 1 s of data per /datos reply
+const int   MAX_REPLY = 4000;  // at most 4 s per /datos reply: a browser that fell behind catches up fast
 // ========================================================
 
 int16_t rawBuf[RAW_N];

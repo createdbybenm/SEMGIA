@@ -9,6 +9,8 @@
 | `evaluate.py` | leave-one-placement-out on train placements: threshold floor vs. logreg/lda/forest; `--final` = test once; `--out x.md` | `python scripts/evaluate.py` |
 | `export_metadata.py` | `data/metadata.csv` (course columns + `file_name` + our fields) | `python scripts/export_metadata.py` |
 | `check_quality.py` | quality rule → `QUALITY-REPORT.md` (train/evaluate skip rejected samples) | `python scripts/check_quality.py` |
+| `ai_demo.py` | trained AI on samples (JSON downloads or folders): `index.html` with one picture per sample, a button per model (threshold/logreg/lda/forest) | `python scripts/ai_demo.py data/raw` |
+| `ai_server.py` | **live AI demo page** `http://localhost:8000`: watches Downloads, analyses every new web-page sample automatically (progress bar, model buttons). Step by step: `docs/ai_demo.md` | `python scripts/ai_server.py --watch /mnt/c/Users/<you>/Downloads` |
 | `first_look.py` | one PNG per sample → `figures/first_look/`: check TRIM_S and thresholds by eye | `python scripts/first_look.py --samples sample_001` |
 | `upload_sample.py` | push offline-recorded samples to Azure | `python scripts/upload_sample.py data/raw/sample_007` |
 | `delete_sample.py` | privacy: delete a sample locally + in Azure (blobs, table rows) | `python scripts/delete_sample.py sample_007` |
@@ -25,6 +27,13 @@
 - Subject screen: big cue + "Sample 4 of 10 · E01" (`config.SAMPLES_PER_PLACEMENT`) + a beep at start, each switch, end.
 - **Demo fallback:** `--source file --file data/raw/sample_NNN/signal.csv` replays a recording. "Collect sample"
   rewinds the file so the cues match it; output goes to `data/demo/` (gitignored), never `data/raw/`, no upload.
+
+## ai_server.py / ai_demo.py (AI demo, 2026-11-30)
+- Both replay a sample through `save_web_sample` with the chosen model = the live pipeline, no second feature path.
+- `logreg` = `models/model.joblib` (official). `lda`/`forest` are trained on the train placements on first use and
+  cached in `data/demo/models/` (gitignored); they never replace `models/model.joblib`.
+- `ai_server.py`: stdlib HTTP server on 127.0.0.1 only, page = `ai_server.html` (same look as `pagina.h`). Nothing is
+  uploaded or written to `data/raw`. It flags samples whose hum is not at 60 Hz (= ESP32 did not sample at 1000/s).
 
 ## Rules
 - Scripts import from `semgia`. No signal-processing logic in here.
