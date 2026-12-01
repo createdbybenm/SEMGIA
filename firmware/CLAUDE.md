@@ -8,6 +8,10 @@
 `semgia_emg/` = one ESP32, nothing else. `semgia_emg.ino` only samples and serves raw ADC counts (`GET /datos`);
 `pagina.h` (the web page, runs in the browser) does everything else: live RMS + % activation, calibration
 (prepare 3 s / rest 5 s / max 5 s → rest + max RMS), the 24 s samples and the downloads for `import_web.py`.
+Button "3· Ver análisis IA" opens `scripts/ai_server.py` (`http://localhost:8000`, `URL_IA`) in its own **window**:
+the ESP page must stay visible. Chrome slows hidden tabs (1 poll/s, later 1/min) → page falls behind → samples lost.
+The banner turns yellow when the measured rate is > 5 % off 1000 samples/s (`TASA_TOL`): don't record then.
+`/datos` sends up to 4 s per reply (`MAX_REPLY`) and the page asks again at once while behind, so it catches up.
 
 ## Sensor wiring (DFRobot Gravity Analog EMG Sensor SEN0240)
 | Sensor cable | Pin label on sensor | ESP32 pin |

@@ -4,6 +4,9 @@ One line per entry, newest first within a section, always dated (YYYY-MM-DD) + i
 Add entries in the same PR as the change. Delete lines that are no longer true. Keep it < 150 lines.
 
 ## Decisions
+- 2026-11-30 BM – **AI demo = local page `scripts/ai_server.py` (http://localhost:8000)** next to the ESP32 page:
+  it analyses each new download with the trained logreg (lda/forest/threshold as buttons). The AI can't run on the ESP32
+  and a JS copy would be a second feature path → the split is ESP32 = recording, laptop = AI. New box agreed by BM.
 - 2026-11-24 BM – **Model = logreg** (`models/model.joblib`, trained on E02–E05). Tie with LDA on train LOPO → kept the
   default. Test E06 opened once: 0.887 all / 0.949 clean windows (threshold 0.763, chance 0.665). Don't tune after this.
 - 2026-11-24 BM – **Per-placement calibration is NOT built for the final.** Final class is today; the calibration files
@@ -97,12 +100,15 @@ Add entries in the same PR as the change. Delete lines that are no longer true. 
   Not run yet: `first_look.py` (TRIM_S / threshold check).
 - **Calibration in code is per-sample** (first rest phase), offline in `processing.sample_calibration` and live in
   `recorder.SampleRecorder.push`. Per-placement calibration not built (Decisions 2026-11-24).
-- Recording: the 2026-11-21 data came from the standalone page of PR #8 (`firmware/semgia_emg/`, `semgia-calib-2`,
-  still open). `firmware/HamShot_EMG/` on main is the older version. SEN0240 on the ESP32, real boards work.
+- 2026-11-30 – Recording: `firmware/semgia_emg/` (PR #8, merged; the 2026-11-21 data came from it). One ESP32,
+  no station; `HamShot_EMG/` is deleted. SEN0240 on GPIO 34.
 
 ## Known problems / gotchas
 Gotchas live next to their code: sensor + web page → `firmware/CLAUDE.md`, recording → `docs/protocol.md`,
 data folders → `data/CLAUDE.md`, pipeline → `semgia/CLAUDE.md`, replay demo → `scripts/CLAUDE.md`, Azure → `dashboard/CLAUDE.md`.
+- 2026-11-30 BM – Page showed ~500 samples/s while the board sampled 1000 (Serial): the browser fell behind (max 1 s
+  per reply + slow Wi-Fi / Chrome throttling the ESP tab in the background). Fix: `MAX_REPLY` 4000, instant re-poll,
+  analysis opens in its own window. Keep the ESP page visible while recording. Not yet tested on the board.
 - 2026-11-21 BM – Real data: the hum grows during each placement (dry electrodes lose contact) and pushes the signal
   to 0 → 17 of 59 samples clipped (see `docs/protocol.md` → before each sample).
 
